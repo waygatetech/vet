@@ -172,13 +172,14 @@ log_level: info                 # debug | info | warn | error
 critic_command: [claude, -p]    # argv for vet critique; prompt is sent on stdin
 reviewers:                      # agents for vet review; prompt is sent on stdin
   - name: claude                # default when reviewers is empty
-    command: [claude, -p]
+    command: [claude, -p, --model, sonnet, --strict-mcp-config, --tools, ""]
   - name: codex                 # cross-model second opinion
     command: [codex, exec]
     when:                       # omit to always run; any one condition triggers
       contracts_changed: true   # plan lists contracts_changed
       min_tier: 2               # vet review --tier >= 2
       paths: ["migrations/**"]  # diff touches a match; ** spans directories
+review_enabled: true            # false: vet review prints a notice and exits 0
 test_command: [go, test, ./...] # argv for vet lock --check; unset disables vet lock
 ```
 

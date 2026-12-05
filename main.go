@@ -227,6 +227,10 @@ func newReviewCmd(a *app) *cobra.Command {
 		Short: "Run a fresh-context reviewer over a plan and its diff; exit 1 on blocking findings",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if !a.cfg.ReviewOn() {
+				fmt.Fprintln(cmd.ErrOrStderr(), "vet review: disabled by review_enabled: false in .vet.yaml")
+				return nil
+			}
 			if plan == "" {
 				return &exitError{code: exitUsage, err: errors.New("--plan is required")}
 			}

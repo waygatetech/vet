@@ -24,11 +24,18 @@ type Config struct {
 	// Defaults to claude -p.
 	CriticCommand []string `yaml:"critic_command"`
 	// Reviewers are the agents vet review runs. Defaults to one reviewer,
-	// claude, running claude -p.
+	// claude, running claude -p on sonnet with no MCP servers or tools.
 	Reviewers []Reviewer `yaml:"reviewers"`
+	// ReviewEnabled turns vet review off when false. Nil means enabled.
+	ReviewEnabled *bool `yaml:"review_enabled"`
 	// TestCommand is the argv vet lock --check runs to prove the locked tests
 	// pass, e.g. [go, test, ./...]. Unset disables vet lock.
 	TestCommand []string `yaml:"test_command"`
+}
+
+// ReviewOn reports whether vet review should run reviewers.
+func (c Config) ReviewOn() bool {
+	return c.ReviewEnabled == nil || *c.ReviewEnabled
 }
 
 // Reviewer is one agent vet review may run; the prompt goes on stdin.
@@ -67,7 +74,10 @@ func Load(path string, explicit bool) (Config, error) {
 		cfg.CriticCommand = []string{"claude", "-p"}
 	}
 	if len(cfg.Reviewers) == 0 {
-		cfg.Reviewers = []Reviewer{{Name: "claude", Command: []string{"claude", "-p"}}}
+		// A smaller model with no MCP servers and no tools: the reviewer judges
+		// only the prompt. Not --bare, which skips keychain reads and breaks
+		// subscription auth.
+		cfg.Reviewers = []Reviewer{{Name: "claude", Command: []string{"claude", "-p", "--model", "sonnet", "--strict-mcp-config", "--tools", ""}}}
 	}
 	seen := map[string]bool{}
 	for i, r := range cfg.Reviewers {

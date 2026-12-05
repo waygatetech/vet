@@ -118,13 +118,17 @@ func TestReviewExitCodes(t *testing.T) {
 		entry("first", `echo '{"findings":[]}'`, "")+
 		entry("cross", `exit 1`, ", when: {min_tier: 2}"))
 	none := write("none.yaml", "reviewers:\n"+entry("cross", `exit 1`, ", when: {contracts_changed: true}"))
+	// A reviewer that would fail the gate; disabled must not run it.
+	disabled := write("disabled.yaml", "review_enabled: false\nreviewers:\n"+entry("solo", `exit 1`, ""))
 
 	tests := []struct {
 		name       string
 		args       []string
 		want       int
 		wantStdout string
+		wantStderr string
 	}{
+		{name: "disabled runs no reviewer", args: []string{"--config", disabled, "review", "--plan", plan}, want: exitPass, wantStderr: "vet review: disabled by review_enabled: false in .vet.yaml"},
 		{name: "missing plan flag", args: []string{"review"}, want: exitUsage},
 		{name: "missing plan file", args: []string{"--config", clean, "review", "--plan", filepath.Join(dir, "nope.md")}, want: exitUsage},
 		{name: "bad base", args: []string{"--config", clean, "review", "--plan", plan, "--base", "nope"}, want: exitUsage},
@@ -145,6 +149,9 @@ func TestReviewExitCodes(t *testing.T) {
 			}
 			if !strings.Contains(stdout.String(), tt.wantStdout) {
 				t.Errorf("stdout = %q, want it to contain %q", stdout.String(), tt.wantStdout)
+			}
+			if !strings.Contains(stderr.String(), tt.wantStderr) {
+				t.Errorf("stderr = %q, want it to contain %q", stderr.String(), tt.wantStderr)
 			}
 		})
 	}

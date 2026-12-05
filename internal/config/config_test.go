@@ -16,9 +16,13 @@ func TestLoad(t *testing.T) {
 		want         slog.Level
 		wantCmd      []string // nil means the default
 		wantReviewer []string // first reviewer's command; nil means the default
+		wantOff      bool     // ReviewOn() is false
 		wantErr      bool
 	}{
 		{name: "missing default file", want: slog.LevelInfo},
+		{name: "review enabled", contents: ptr("review_enabled: true\n")},
+		{name: "review disabled", contents: ptr("review_enabled: false\n"), wantOff: true},
+		{name: "bad review enabled", contents: ptr("review_enabled: maybe\n"), wantErr: true},
 		{name: "critic command", contents: ptr("critic_command: [codex, exec]\n"), wantCmd: []string{"codex", "exec"}},
 		{name: "reviewers", contents: ptr("reviewers:\n  - {name: codex, command: [codex, exec], when: {min_tier: 2}}\n"), wantReviewer: []string{"codex", "exec"}},
 		{name: "reviewer without name", contents: ptr("reviewers:\n  - {command: [codex]}\n"), wantErr: true},
@@ -59,10 +63,13 @@ func TestLoad(t *testing.T) {
 			}
 			wantReviewer := tt.wantReviewer
 			if wantReviewer == nil {
-				wantReviewer = []string{"claude", "-p"}
+				wantReviewer = []string{"claude", "-p", "--model", "sonnet", "--strict-mcp-config", "--tools", ""}
 			}
 			if err == nil && !slices.Equal(cfg.Reviewers[0].Command, wantReviewer) {
-				t.Errorf("Reviewers[0].Command = %v, want %v", cfg.Reviewers[0].Command, wantReviewer)
+				t.Errorf("Reviewers[0].Command = %q, want %q", cfg.Reviewers[0].Command, wantReviewer)
+			}
+			if err == nil && cfg.ReviewOn() == tt.wantOff {
+				t.Errorf("ReviewOn() = %v, want %v", cfg.ReviewOn(), !tt.wantOff)
 			}
 		})
 	}
